@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>WLED 3D Preview - Professional</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
+            color: #e0e0e0;
+            font-family: Helvetica, Arial, sans-serif;
+            text-transform: lowercase;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+        
+        /* Control Panel */
+        #control-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 320px;
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 1000;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        
+        #control-panel h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #ffffff;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 8px;
+        }
+        
+        .control-section {
+            margin-bottom: 20px;
+        }
+        
+        .control-section h3 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4CAF50;
+            margin-bottom: 10px;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+        }
+        
+        .control-item {
+            margin-bottom: 12px;
+        }
+        
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #b0b0b0;
+            margin-bottom: 5px;
+        }
+        
+        .control-value {
+            color: #4CAF50;
+            font-weight: 600;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #4CAF50;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 4px rgba(76, 175, 80, 0.5);
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            background: #4CAF50;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .toggle-btn {
+            width: 100%;
+            padding: 10px;
+            background: rgba(76, 175, 80, 0.1);
+            border: 1px solid #4CAF50;
+            border-radius: 6px;
+            color: #4CAF50;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+        }
+        
+        .toggle-btn:hover {
+            background: rgba(76, 175, 80, 0.2);
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.3);
+        }
+        
+        .toggle-btn.active {
+            background: #4CAF50;
+            color: #1e1e1e;
+        }
+        
+        /* Info Panel */
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 1000;
+            min-width: 200px;
+        }
+        
+        #info-panel h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #4CAF50;
+            margin-bottom: 10px;
+            text-transform: lowercase;
+            letter-spacing: 1px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 6px 0;
+            font-size: 12px;
+        }
+        
+        .info-label {
+            color: #808080;
+        }
+        
+        .info-value {
+            color: #ffffff;
+            font-weight: 600;
+        }
+        
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+            background: #4CAF50;
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.6);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* Loading */
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            font-size: 16px;
+        }
+        
+        .spinner {
+            border: 3px solid rgba(76, 175, 80, 0.1);
+            border-top: 3px solid #4CAF50;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Keyboard Shortcuts */
+        #shortcuts {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 30, 30, 0.8);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #808080;
+            display: flex;
+            gap: 15px;
+        }
+        
+        .shortcut-key {
+            background: rgba(76, 175, 80, 0.2);
+            padding: 3px 8px;
+            border-radius: 4px;
+            color: #4CAF50;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div style="color: #4CAF50;">Inicjalizacja wizualizacji 3D...</div>
+            <div id="load-status" style="font-size: 12px; margin-top: 15px; color: #666;"></div>
+        </div>
+    </div>
+
+    <!-- Info Panel -->
+    <div id="info-panel" style="display: none;">
+        <h3>status połączenia</h3>
+        <div class="info-row">
+            <span class="info-label">Status:</span>
+            <span class="info-value"><span class="status-dot"></span>Połączono</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">Geometria:</span>
+            <span class="info-value" id="geo-name">-</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">LEDy:</span>
+            <span class="info-value" id="geo-leds">-</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">FPS:</span>
+            <span class="info-value" id="fps">0</span>
+        </div>
+    </div>
+
+    <!-- Control Panel -->
+    <div id="control-panel" style="display: none;">
+        <h2>ustawienia wizualizacji</h2>
+        
+        <div class="control-section">
+            <h3>ściany (plexi)</h3>
+            <button class="toggle-btn" id="toggle-walls" onclick="toggleWalls()">
+                Włącz ściany
+            </button>
+            <div class="control-item" style="margin-top: 10px;">
+                <div class="control-label">
+                    <span>Przezroczystość</span>
+                    <span class="control-value" id="wall-opacity-val">96%</span>
+                </div>
+                <input type="range" id="wall-opacity" min="50" max="100" value="96" 
+                       oninput="updateWallOpacity(this.value)">
+            </div>
+            <button class="toggle-btn" id="toggle-wireframe" onclick="toggleWireframe()" style="margin-top: 10px;">
+                Włącz wireframe
+            </button>
+        </div>
+        
+        <div class="control-section">
+            <h3>ledy</h3>
+            <div class="control-item">
+                <div class="control-label">
+                    <span>Rozmiar</span>
+                    <span class="control-value" id="led-size-val">0.15</span>
+                </div>
+                <input type="range" id="led-size" min="5" max="30" value="15" 
+                       oninput="updateLEDSize(this.value)">
+            </div>
+            <div class="control-item">
+                <div class="control-label">
+                    <span>Jasność</span>
+                    <span class="control-value" id="led-brightness-val">2.5x</span>
+                </div>
+                <input type="range" id="led-brightness" min="10" max="50" value="25" 
+                       oninput="updateLEDBrightness(this.value)">
+            </div>
+            <div class="control-item">
+                <div class="control-label">
+                    <span>Siła światła</span>
+                    <span class="control-value" id="light-intensity-val">3.5</span>
+                </div>
+                <input type="range" id="light-intensity" min="0" max="80" value="35" 
+                       oninput="updateLightIntensity(this.value)">
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>tryb kontroli</h3>
+            <div class="control-item">
+                <select id="control-mode" onchange="updateControlMode(this.value)" style="width: 100%; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: #e0e0e0; font-size: 12px;">
+                    <option value="freemode">freemode (kontrola rękami)</option>
+                    <option value="wled_effects">wled effects (efekty wled)</option>
+                    <option value="icu">icu (animacja fal)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>tryb kolorów</h3>
+            <div class="control-item">
+                <select id="color-mode" onchange="updateColorMode(this.value)" style="width: 100%; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: #e0e0e0; font-size: 12px;">
+                    <option value="0">tęcza (gradient)</option>
+                    <option value="1">czerwony</option>
+                    <option value="2">zielony</option>
+                    <option value="3">niebieski</option>
+                    <option value="4">biały</option>
+                    <option value="5">cyan</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>scena</h3>
+            <button class="toggle-btn" id="toggle-grid" onclick="toggleGrid()">
+                Ukryj osie/siatkę
+            </button>
+            <button class="toggle-btn" id="toggle-autospin" onclick="toggleAutospin()" style="margin-top: 10px;">
+                Włącz autospin
+            </button>
+            <div class="control-item" style="margin-top: 10px;">
+                <div class="control-label">
+                    <span>wykrywanie dłoni</span>
+                    <span class="control-value" id="person-status">Wyłączone</span>
+                </div>
+                <a href="/camera" target="_blank" style="display: block; margin-top: 5px; color: #4CAF50; text-decoration: none; font-size: 12px;">
+                    otwórz podgląd kamery
+                </a>
+            </div>
+            <div class="control-item" id="autospin-speed-control" style="margin-top: 10px; display: none;">
+                <div class="control-label">
+                    <span>Prędkość obrotu</span>
+                    <span class="control-value" id="autospin-speed-val">30.0°/s</span>
+                </div>
+                <input type="range" id="autospin-speed" min="0" max="300" value="300" 
+                       oninput="updateAutospinSpeed(this.value)">
+            </div>
+        </div>
+    </div>
+
+    <!-- Keyboard Shortcuts -->
+    <div id="shortcuts" style="display: none;">
+        <div><span class="shortcut-key">P</span> Ściany</div>
+        <div><span class="shortcut-key">W</span> Wireframe</div>
+        <div><span class="shortcut-key">S</span> Autospin</div>
+        <div><span class="shortcut-key">A</span> Osie</div>
+        <div><span class="shortcut-key">H</span> Panel</div>
+        <div><span class="shortcut-key">mysz</span> obracaj/pan/zoom</div>
+    </div>
+
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+
+    <!-- Three.js -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        const loadStatus = document.getElementById('load-status');
+        
+        function updateStatus(msg) {
+            console.log(msg);
+            loadStatus.textContent = msg;
+        }
+
+        updateStatus('Ładowanie Three.js...');
+
+        try {
+            const THREE = await import('three');
+            updateStatus(' Three.js');
+            
+            const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+            updateStatus('inicjalizacja...');
+            
+            // Hide loading, show UI
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('info-panel').style.display = 'block';
+            document.getElementById('control-panel').style.display = 'block';
+            document.getElementById('shortcuts').style.display = 'flex';
+            
+            // Setup scene - export to window immediately
+            window.scene = new THREE.Scene();
+            window.scene.background = new THREE.Color(0x000000);  // Black
+            window.scene.fog = new THREE.Fog(0x000000, 3, 10);
+            
+            window.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 100);
+            window.camera.position.set(2, 2, 2);
+            
+            window.renderer = new THREE.WebGLRenderer({ antialias: true });
+            window.renderer.setSize(window.innerWidth, window.innerHeight);
+            window.renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('container').appendChild(window.renderer.domElement);
+            
+            window.controls = new OrbitControls(window.camera, window.renderer.domElement);
+            window.controls.enableDamping = true;
+            window.controls.dampingFactor = 0.05;
+            
+            // Lights
+            window.scene.add(new THREE.AmbientLight(0xffffff, 0.05));
+            const backlight = new THREE.PointLight(0xffffff, 0.1);
+            backlight.position.set(5, 5, 5);
+            window.scene.add(backlight);
+            
+            // Grid & Axes - export to window
+            window.grid = new THREE.GridHelper(4, 20, 0x404040, 0x303030);
+            window.scene.add(window.grid);
+            
+            window.axes = new THREE.AxesHelper(1);
+            window.scene.add(window.axes);
+            
+            // State - export to window immediately
+            window.ledMeshes = [];
+            window.pyramidWalls = null;
+            window.pyramidWireframe = null;
+            window.showWalls = false;
+            window.showWireframe = false;
+            window.autospin = false;
+            window.autospinSpeed = 30; // degrees per second (default)
+            window.personMarker = null; // 3D marker for person position
+            let frameCount = 0;
+            let lastTime = performance.now();
+            
+            // Settings - export to window
+            window.settings = {
+                ledSize: 0.15,
+                ledBrightness: 2.5,
+                lightIntensity: 3.5,
+                wallOpacity: 0.96,
+            };
+            
+            // Socket.IO - export to window for cleanup
+            // Close existing connection if any
+            if (window.socket && window.socket.connected) {
+                console.log('Zamykanie istniejącego połączenia...');
+                window.socket.disconnect();
+            }
+            
+            window.socket = io({
+                reconnection: true,
+                reconnectionDelay: 1000,
+                reconnectionDelayMax: 5000,
+                reconnectionAttempts: Infinity,
+                timeout: 20000,
+                forceNew: true  // Force new connection
+            });
+            
+            const socket = window.socket;
+            
+            socket.on('connect', () => {
+                console.log('połączono z serwerem');
+                updateStatus('połączono');
+            });
+            
+            socket.on('disconnect', (reason) => {
+                console.log('rozłączono:', reason);
+                updateStatus('rozłączono - ponawianie...');
+            });
+            
+            socket.on('reconnect', (attemptNumber) => {
+                console.log(`ponownie połączono po ${attemptNumber} próbach`);
+                updateStatus('ponownie połączono');
+            });
+            
+            socket.on('reconnect_attempt', () => {
+                console.log('próba ponownego połączenia...');
+            });
+            
+            socket.on('reconnect_error', (error) => {
+                console.error('błąd ponownego połączenia:', error);
+            });
+            
+            socket.on('reconnect_failed', () => {
+                console.error('nie udało się ponownie połączyć');
+                updateStatus('błąd połączenia - odśwież stronę');
+            });
+            
+            socket.on('geometry', (data) => {
+                console.log('Geometria:', data);
+                document.getElementById('geo-name').textContent = data.name;
+                document.getElementById('geo-leds').textContent = data.total_leds;
+                
+                // Create glow texture
+                const canvas = document.createElement('canvas');
+                canvas.width = 64;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                
+                const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+                gradient.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+                gradient.addColorStop(0.1, 'rgba(255, 255, 255, 1.0)');
+                gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.6)');
+                gradient.addColorStop(0.7, 'rgba(255, 255, 255, 0.2)');
+                gradient.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, 64, 64);
+                
+                const glowTexture = new THREE.CanvasTexture(canvas);
+                
+                // Create LEDs
+                data.positions.forEach((pos, idx) => {
+                    const material = new THREE.SpriteMaterial({
+                        map: glowTexture,
+                        color: 0xffffff,
+                        transparent: true,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
+                    });
+                    
+                    const sprite = new THREE.Sprite(material);
+                    sprite.position.set(pos[0], pos[1], pos[2]);
+                    sprite.scale.set(window.settings.ledSize, window.settings.ledSize, 1);
+                    
+                    const pointLight = new THREE.PointLight(0xffffff, window.settings.lightIntensity, 0.4);
+                    pointLight.position.set(pos[0], pos[1], pos[2]);
+                    
+                    window.scene.add(sprite);
+                    window.scene.add(pointLight);
+                    
+                    window.ledMeshes.push({sprite: sprite, light: pointLight});
+                });
+                
+                // Fit camera
+                const box = new THREE.Box3();
+                data.positions.forEach(pos => {
+                    box.expandByPoint(new THREE.Vector3(pos[0], pos[1], pos[2]));
+                });
+                
+                const center = box.getCenter(new THREE.Vector3());
+                const size = box.getSize(new THREE.Vector3());
+                const maxDim = Math.max(size.x, size.y, size.z);
+                
+                window.camera.position.set(maxDim * 2, maxDim * 1.5, maxDim * 2);
+                window.camera.lookAt(center);
+                window.controls.target.copy(center);
+                window.controls.update();
+                
+                console.log(` Utworzono ${window.ledMeshes.length} LEDów`);
+                
+                // Create pyramid walls
+                createPyramidWalls(THREE);
+            });
+            
+            function createPyramidWalls(THREE) {
+                const scale = 1.05;
+                const v0 = new THREE.Vector3(0, 0, 0).multiplyScalar(scale).add(new THREE.Vector3(-0.03, -0.02, -0.03));
+                const v1 = new THREE.Vector3(1, 0, 0).multiplyScalar(scale).add(new THREE.Vector3(0.03, -0.02, -0.03));
+                const v2 = new THREE.Vector3(0.5, 0, 0.866).multiplyScalar(scale).add(new THREE.Vector3(0, -0.02, 0.03));
+                const apex = new THREE.Vector3(0.5, 1.2, 0.433).multiplyScalar(scale).add(new THREE.Vector3(0, 0.05, 0));
+                
+                window.pyramidWalls = new THREE.Group();
+                
+                const wallMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xf0f0f0,
+                    transparent: true,
+                    opacity: window.settings.wallOpacity,
+                    roughness: 1.0,
+                    metalness: 0.0,
+                    side: THREE.DoubleSide,
+                });
+                
+                const walls = [
+                    [v0, v1, apex],
+                    [v1, v2, apex],
+                    [v2, v0, apex],
+                    [v0, v2, v1],
+                ];
+                
+                walls.forEach((vertices) => {
+                    const geometry = new THREE.BufferGeometry();
+                    const positions = new Float32Array([
+                        vertices[0].x, vertices[0].y, vertices[0].z,
+                        vertices[1].x, vertices[1].y, vertices[1].z,
+                        vertices[2].x, vertices[2].y, vertices[2].z,
+                    ]);
+                    
+                    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                    geometry.computeVertexNormals();
+                    
+                    const mesh = new THREE.Mesh(geometry, wallMaterial.clone());
+                    window.pyramidWalls.add(mesh);
+                });
+                
+                window.pyramidWalls.visible = window.showWalls;
+                window.scene.add(window.pyramidWalls);
+                
+                // Create wireframe
+                window.pyramidWireframe = new THREE.Group();
+                const wireframeMaterial = new THREE.LineBasicMaterial({
+                    color: 0x888888,
+                    linewidth: 1,
+                    transparent: true,
+                    opacity: 0.6
+                });
+                
+                walls.forEach((vertices) => {
+                    const geometry = new THREE.BufferGeometry();
+                    const positions = new Float32Array([
+                        vertices[0].x, vertices[0].y, vertices[0].z,
+                        vertices[1].x, vertices[1].y, vertices[1].z,
+                        vertices[2].x, vertices[2].y, vertices[2].z,
+                        vertices[0].x, vertices[0].y, vertices[0].z, // Close triangle
+                    ]);
+                    
+                    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                    const line = new THREE.LineLoop(geometry, wireframeMaterial);
+                    window.pyramidWireframe.add(line);
+                });
+                
+                window.pyramidWireframe.visible = window.showWireframe;
+                window.scene.add(window.pyramidWireframe);
+                
+                    console.log('ściany i wireframe utworzone');
+            }
+            
+            socket.on('frame', (data) => {
+                data.colors.forEach((hexColor, idx) => {
+                    if (idx < window.ledMeshes.length) {
+                        const color = new THREE.Color(hexColor);
+                        const boostedColor = color.clone().multiplyScalar(window.settings.ledBrightness);
+                        
+                        window.ledMeshes[idx].sprite.material.color.copy(boostedColor);
+                        window.ledMeshes[idx].light.color.copy(color);
+                        window.ledMeshes[idx].light.intensity = window.settings.lightIntensity;
+                    }
+                });
+            });
+            
+            // Hand position updates
+            socket.on('hand_position', (data) => {
+                const statusEl = document.getElementById('person-status');
+                if (data.detected && data.x !== undefined && data.y !== undefined) {
+                    if (statusEl) {
+                        statusEl.textContent = `Dłoń wykryta (X: ${data.x.toFixed(2)}, Y: ${data.y.toFixed(2)})`;
+                        statusEl.style.color = '#4CAF50';
+                    }
+                } else {
+                    if (statusEl) {
+                        statusEl.textContent = 'Brak dłoni';
+                        statusEl.style.color = '#888';
+                    }
+                }
+            });
+            
+            // Hand-controlled LED colors
+            socket.on('hand_led_colors', (data) => {
+                // Override LED colors with hand-controlled colors
+                if (data.colors && window.ledMeshes) {
+                    data.colors.forEach((hexColor, idx) => {
+                        if (idx < window.ledMeshes.length) {
+                            const color = new THREE.Color(hexColor);
+                            const boostedColor = color.clone().multiplyScalar(window.settings.ledBrightness);
+                            
+                            window.ledMeshes[idx].sprite.material.color.copy(boostedColor);
+                            window.ledMeshes[idx].light.color.copy(color);
+                            window.ledMeshes[idx].light.intensity = window.settings.lightIntensity;
+                        }
+                    });
+                }
+            });
+            
+            // Create person marker
+            function createPersonMarker() {
+                if (window.personMarker) return;
+                
+                // Create a simple avatar (cylinder for body + sphere for head)
+                const group = new THREE.Group();
+                
+                // Body (cylinder)
+                const bodyGeometry = new THREE.CylinderGeometry(0.15, 0.15, 0.6, 8);
+                const bodyMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x00ff00,
+                    emissive: 0x00ff00,
+                    emissiveIntensity: 0.5,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                body.position.y = 0.3;
+                group.add(body);
+                
+                // Head (sphere)
+                const headGeometry = new THREE.SphereGeometry(0.12, 8, 8);
+                const headMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x00ff00,
+                    emissive: 0x00ff00,
+                    emissiveIntensity: 0.5,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                const head = new THREE.Mesh(headGeometry, headMaterial);
+                head.position.y = 0.75;
+                group.add(head);
+                
+                // Glow effect (larger transparent sphere)
+                const glowGeometry = new THREE.SphereGeometry(0.4, 16, 16);
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x00ff00,
+                    transparent: true,
+                    opacity: 0.2,
+                    side: THREE.DoubleSide
+                });
+                const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                glow.position.y = 0.5;
+                group.add(glow);
+                
+                // Ground indicator (circle)
+                const circleGeometry = new THREE.RingGeometry(0.2, 0.3, 16);
+                const circleMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x00ff00,
+                    transparent: true,
+                    opacity: 0.5,
+                    side: THREE.DoubleSide
+                });
+                const circle = new THREE.Mesh(circleGeometry, circleMaterial);
+                circle.rotation.x = -Math.PI / 2;
+                group.add(circle);
+                
+                window.personMarker = group;
+                window.personMarker.visible = false;
+                window.scene.add(window.personMarker);
+            }
+            
+            function updatePersonPosition(x, y, z) {
+                // Position is already relative to pyramid center
+                // x: left/right relative to pyramid
+                // y: up/down relative to pyramid
+                // z: forward/backward relative to pyramid
+                
+                if (!window.personMarker) {
+                    createPersonMarker();
+                }
+                
+                // Get pyramid center (from geometry bounds)
+                const center = new THREE.Vector3(0.5, 0.5, 0.4); // Approximate pyramid center
+                
+                // Position person relative to pyramid center
+                // Coordinates are already in meters relative to pyramid
+                window.personMarker.position.set(
+                    center.x + x,  // Horizontal offset (left/right)
+                    center.y + y + 0.5,  // Vertical offset (person is standing, +0.5m for ground level)
+                    center.z + z  // Depth (forward/backward)
+                );
+                
+                window.personMarker.visible = true;
+            }
+            
+            // Pyramid detection updates
+            socket.on('pyramid_detection', (data) => {
+                if (data.detected) {
+                    console.log('piramida wykryta:', {
+                        pozycja: data.position,
+                        rozmiar: data.size,
+                        kąt: data.angle
+                    });
+                } else {
+                    console.log('piramida nie wykryta - sprawdź ustawienie kamery');
+                }
+            });
+            
+            function hidePersonMarker() {
+                if (window.personMarker) {
+                    window.personMarker.visible = false;
+                }
+            }
+            
+            // Animation loop
+            let lastFrameTime = performance.now();
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                const currentTime = performance.now();
+                const deltaTime = (currentTime - lastFrameTime) / 1000; // Convert to seconds
+                lastFrameTime = currentTime;
+                
+                // Autospin - rotate camera around target
+                if (window.autospin && window.controls) {
+                    // Convert degrees per second to radians per frame
+                    const degreesPerSecond = window.autospinSpeed;
+                    const angle = (degreesPerSecond * deltaTime * Math.PI) / 180;
+                    
+                    const radius = window.camera.position.distanceTo(window.controls.target);
+                    const spherical = new THREE.Spherical();
+                    spherical.setFromVector3(window.camera.position.clone().sub(window.controls.target));
+                    spherical.theta += angle; // Rotate around Y axis
+                    spherical.makeSafe();
+                    
+                    const newPosition = new THREE.Vector3();
+                    newPosition.setFromSpherical(spherical);
+                    newPosition.add(window.controls.target);
+                    
+                    window.camera.position.copy(newPosition);
+                    window.camera.lookAt(window.controls.target);
+                }
+                
+                window.controls.update();
+                window.renderer.render(window.scene, window.camera);
+                
+                frameCount++;
+                if (currentTime >= lastTime + 1000) {
+                    document.getElementById('fps').textContent = frameCount;
+                    frameCount = 0;
+                    lastTime = currentTime;
+                }
+            }
+            
+            animate();
+            
+            // Window resize
+            window.addEventListener('resize', () => {
+                window.camera.aspect = window.innerWidth / window.innerHeight;
+                window.camera.updateProjectionMatrix();
+                window.renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            
+            // Cleanup on page unload
+            window.addEventListener('beforeunload', () => {
+                if (window.socket) {
+                    console.log('Zamykanie połączenia...');
+                    window.socket.disconnect();
+                }
+            });
+            
+            // Keyboard shortcuts
+            window.addEventListener('keydown', (event) => {
+                switch(event.key.toLowerCase()) {
+                    case 'p':
+                        window.toggleWalls();
+                        break;
+                    case 'w':
+                        window.toggleWireframe();
+                        break;
+                    case 's':
+                        window.toggleAutospin();
+                        break;
+                    case 'a':
+                        window.toggleGrid();
+                        break;
+                    case 'h':
+                        const panel = document.getElementById('control-panel');
+                        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+                        break;
+                }
+            });
+            
+            updateStatus('gotowe!');
+            
+        } catch (error) {
+            updateStatus('błąd: ' + error.message);
+            console.error('Error:', error);
+        }
+    </script>
+    
+    <script>
+        // Control functions (global scope)
+        window.toggleWalls = function() {
+            const btn = document.getElementById('toggle-walls');
+            if (window.pyramidWalls) {
+                window.showWalls = !window.showWalls;
+                window.pyramidWalls.visible = window.showWalls;
+                btn.textContent = window.showWalls ? 'Wyłącz ściany' : 'Włącz ściany';
+                btn.classList.toggle('active', window.showWalls);
+            }
+        };
+        
+        window.toggleWireframe = function() {
+            const btn = document.getElementById('toggle-wireframe');
+            if (window.pyramidWireframe) {
+                window.showWireframe = !window.showWireframe;
+                window.pyramidWireframe.visible = window.showWireframe;
+                btn.textContent = window.showWireframe ? 'Wyłącz wireframe' : 'Włącz wireframe';
+                btn.classList.toggle('active', window.showWireframe);
+            }
+        };
+        
+        window.toggleGrid = function() {
+            const btn = document.getElementById('toggle-grid');
+            if (window.grid && window.axes) {
+                const newState = !window.grid.visible;
+                window.grid.visible = newState;
+                window.axes.visible = newState;
+                btn.textContent = newState ? 'Ukryj osie/siatkę' : 'Pokaż osie/siatkę';
+                btn.classList.toggle('active', !newState);
+            }
+        };
+        
+        window.toggleAutospin = function() {
+            const btn = document.getElementById('toggle-autospin');
+            window.autospin = !window.autospin;
+            btn.textContent = window.autospin ? 'Wyłącz autospin' : 'Włącz autospin';
+            btn.classList.toggle('active', window.autospin);
+            
+            // Show/hide speed control
+            const speedControl = document.getElementById('autospin-speed-control');
+            if (speedControl) {
+                speedControl.style.display = window.autospin ? 'block' : 'none';
+            }
+            
+            // Disable controls damping when autospin is on for smoother rotation
+            if (window.controls) {
+                window.controls.enableDamping = !window.autospin;
+            }
+        };
+        
+        window.updateAutospinSpeed = function(value) {
+            const speed = parseFloat(value) / 10; // Convert slider value (0-300) to degrees per second (0-30)
+            window.autospinSpeed = speed;
+            document.getElementById('autospin-speed-val').textContent = speed.toFixed(1) + '°/s';
+        };
+        
+        window.updateWallOpacity = function(value) {
+            const opacity = value / 100;
+            document.getElementById('wall-opacity-val').textContent = value + '%';
+            if (window.pyramidWalls) {
+                window.pyramidWalls.children.forEach(wall => {
+                    wall.material.opacity = opacity;
+                });
+            }
+        };
+        
+        window.updateLEDSize = function(value) {
+            const size = value / 100;
+            document.getElementById('led-size-val').textContent = size.toFixed(2);
+            if (window.ledMeshes) {
+                window.ledMeshes.forEach(led => {
+                    led.sprite.scale.set(size, size, 1);
+                });
+            }
+        };
+        
+        window.updateLEDBrightness = function(value) {
+            const brightness = value / 10;
+            document.getElementById('led-brightness-val').textContent = brightness.toFixed(1) + 'x';
+            window.settings.ledBrightness = brightness;
+        };
+        
+        window.updateLightIntensity = function(value) {
+            const intensity = value / 10;
+            document.getElementById('light-intensity-val').textContent = intensity.toFixed(1);
+            window.settings.lightIntensity = intensity;
+            if (window.ledMeshes) {
+                window.ledMeshes.forEach(led => {
+                    led.light.intensity = intensity;
+                });
+            }
+        };
+        
+        window.updateColorMode = function(mode) {
+            if (window.socket && window.socket.connected) {
+                window.socket.emit('set_color_mode', { mode: parseInt(mode) });
+            }
+        };
+        
+        window.updateControlMode = function(mode) {
+            if (window.socket && window.socket.connected) {
+                window.socket.emit('set_control_mode', { mode: mode });
+                console.log('Control mode changed to:', mode);
+            }
+        };
+    </script>
+</body>
+</html>
+

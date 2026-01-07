@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Camera Preview - Hand Detection</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #1a1a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #camera-view {
+            max-width: 90vw;
+            max-height: 80vh;
+            border: 2px solid #4CAF50;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+            display: block;
+        }
+        
+        #status {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 8px;
+            font-size: 18px;
+        }
+        
+        #status.detected {
+            color: #4CAF50;
+        }
+        
+        #status.not-detected {
+            color: #888;
+        }
+        
+        #info {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #aaa;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <img id="camera-view" src="" alt="Camera feed">
+        <div id="status" class="not-detected">Ładowanie kamery...</div>
+        <div id="info">Ruch dłonią kontroluje kolory LEDów w piramidzie</div>
+    </div>
+    
+    <script>
+        const cameraView = document.getElementById('camera-view');
+        const statusEl = document.getElementById('status');
+        
+        function updateFrame() {
+            fetch('/api/camera_frame', { cache: 'no-store' })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.frame && data.frame.startsWith('data:image')) {
+                        cameraView.src = data.frame;
+                        cameraView.style.display = 'block';
+                    } else if (data.error) {
+                        statusEl.textContent = 'Błąd: ' + data.error;
+                        statusEl.className = 'not-detected';
+                        cameraView.style.display = 'none';
+                    }
+                    
+                    if (data.hand_detected) {
+                        statusEl.textContent = '✓ Dłoń wykryta';
+                        statusEl.className = 'detected';
+                    } else {
+                        statusEl.textContent = 'Brak dłoni';
+                        statusEl.className = 'not-detected';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching frame:', error);
+                    statusEl.textContent = 'Błąd połączenia: ' + error.message;
+                    statusEl.className = 'not-detected';
+                    cameraView.style.display = 'none';
+                });
+        }
+        
+        // Handle image load errors
+        cameraView.onerror = function() {
+            console.error('Failed to load image');
+            cameraView.style.display = 'none';
+        };
+        
+        cameraView.onload = function() {
+            console.log('Image loaded successfully');
+            cameraView.style.display = 'block';
+        };
+        
+        // Update frame every 100ms (~10 FPS for preview)
+        setInterval(updateFrame, 100);
+        updateFrame(); // Initial load
+    </script>
+</body>
+</html>
+

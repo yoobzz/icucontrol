@@ -1,0 +1,11 @@
+flask==3.0.0
+flask-socketio==5.3.5
+flask-cors==4.0.0
+python-socketio==5.10.0
+simple-websocket==1.0.0
+requests==2.31.0
+numpy>=1.20.0
+websocket-client>=1.6.0
+opencv-python>=4.8.0
+mediapipe>=0.10.0
+
