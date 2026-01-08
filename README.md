@@ -23,8 +23,8 @@ Aplikacja do kontroli lampy LED (WLED) za pomocą gestów dłoni. System wykorzy
 
 1. Sklonuj repozytorium:
 ```bash
-git clone <repo-url>
-cd led
+git clone https://github.com/yoobzz/icucontrol.git
+cd icucontrol
 ```
 
 2. Zainstaluj zależności:
